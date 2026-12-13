@@ -1,0 +1,91 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="mark.svg">
+<title>Seam 180 · browser renderer tests</title>
+<style>
+  body{font:14px/1.4 sans-serif;background:#f7faf4;color:#142f37}
+  .stage{position:relative;width:720px;height:448px;background:#091f31}
+  .stage>*{position:absolute;inset:0;width:100%;height:100%}
+  #notes{white-space:pre-wrap;max-width:800px}img{max-width:720px}
+</style>
+<h1>Seam 180 · export and layer checks</h1>
+<pre id="notes" role="status">Starting…</pre>
+<div class="stage"><div id="gl"></div><canvas id="cpu" hidden></canvas><canvas id="labels"></canvas></div>
+<p>First PNG from each rendering path</p>
+<div id="examples"></div>
+<script src="vendor/l7.min.js"></script>
+<script type="module">
+import {Atlas,readSource} from './scene.mjs';
+import {analyze,screenPoint} from './geo.mjs';
+const el=id=>document.getElementById(id);
+const log=line=>el('notes').textContent+='\n'+line;
+const assert=(ok,test)=>{if(!ok)throw new Error(test)};
+const load=async n=>(await fetch('data/'+n+'.json')).json();
+const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+const render=async()=>{
+  const events=readSource(await load('events'));
+  const land=await load('land');
+  const origin=events.find(e=>e.id==='us2000h9e2');
+  const peer=events.find(e=>e.id==='us1000gcii');
+  const start={center:origin,radius:300,minMag:5,year:0,depth:'all'};
+  let frames=0;
+  for(const canvas of [false,true]){
+    let mode;
+    const atlas=new Atlas(el('gl'),el('cpu'),el('labels'),land,type=>mode=type);
+    await atlas.start(canvas);
+    log((canvas?'Forced Canvas':'Default')+' · '+mode);
+    assert(!atlas.fallbackReason,atlas.fallbackReason);
+    const draw=async(condition={},cut=false)=>{
+      const filters={...start,...condition};
+      const report=analyze(events,filters);
+      await atlas.draw(filters,report,cut);
+      await tick();
+      assert(!atlas.fallbackReason,atlas.fallbackReason);
+      const png=await atlas.png();
+      assert(png.type==='image/png' && png.size>4000,'empty PNG');
+      const img=await createImageBitmap(png);
+      const width=img.width, height=img.height, d=width/720;
+      assert(Math.abs(height/d-550)<2,'image size');
+      const out=document.createElement('canvas');
+      out.width=width;out.height=height;
+      const ctx=out.getContext('2d');
+      ctx.drawImage(img,0,0);
+      img.close();
+      const [x,y]=atlas.transform.project(screenPoint(peer.xy));
+      const data=ctx.getImageData(Math.round((x-9)*d),Math.round((y-9)*d),Math.round(18*d),Math.round(18*d)).data;
+      let amber=0;
+      for(let i=0;i<data.length;i+=4){
+        const [r,g,b,a]=data.subarray(i,i+4);
+        if(a>208&&r>175&&r>g+32&&g>b+32)amber++;
+      }
+      frames++;
+      return {png,width,height,amber,report,x,y};
+    };
+    const first=await draw();
+    const {width,height,png,x,y}=first;
+    log(width+' × '+height+' PNG · '+png.size+' bytes · orange pixels around M8.2 = '+first.amber);
+    const shot=document.createElement('img');
+    shot.src=URL.createObjectURL(png);shot.alt=mode+' exported example';
+    el('examples').append(shot);
+    assert(first.amber>8,'M8.2 is missing from rendered PNG');
+    assert(atlas.hit([x,y])?.id===peer.id,'M8.2 hit test');
+    const cut=await draw({},true);
+    assert(cut.amber<first.amber/3,'excluded points still drawn');
+    assert(atlas.hit([x,y])?.id!==peer.id,'masked point is still clickable');
+    const blank=await draw({minMag:7,year:2016,radius:50});
+    assert(!blank.report.hits.length && !blank.amber,'no-match layer removal');
+    const year=await draw({year:2018});
+    assert(year.amber>8&&year.report.across===46&&year.report.hits.length===54,'recreated layer');
+    atlas.pan(32,21);atlas.zoom(1.2);
+    const moved=await draw();
+    assert(moved.amber>8&&Math.abs(moved.x-x)>6,'overlay alignment after pan and zoom');
+    atlas.reset();
+    const edge=await draw({center:{xy:[170.5,-26.5]},radius:800});
+    assert(edge.report.clipped,'edge clipping flag');
+    if(atlas.gpu)atlas.gpu.destroy();
+    el('gl').replaceChildren();
+  }
+  log('PASS · '+frames+' PNG frames · filter, mask, empty, repopulate, pan/zoom, clipped region.');
+};
+render().catch(error=>log('FAIL · '+error.message));
+</script>

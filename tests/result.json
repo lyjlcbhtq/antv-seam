@@ -1,0 +1,33 @@
+{
+  "status": "pass",
+  "checks": 206073,
+  "cases": 55,
+  "vectors": 94710,
+  "maxDistanceErrorKm": 9.549694368615746e-12,
+  "reference": {
+    "center": "us2000h9e2",
+    "radius": 300,
+    "total": 128,
+    "across": 103,
+    "same": 25
+  },
+  "landRings": 134,
+  "L7": "3.0.0-alpha.2",
+  "frames": 8,
+  "features": 8910,
+  "nearby": {
+    "globalPairs": 221550,
+    "checked": 2963562,
+    "fullyCovered": 1022,
+    "best": {
+      "id": "us7000j3xh",
+      "count": 164,
+      "across": 126
+    },
+    "source": 1722,
+    "centers": 1722,
+    "pairs": 461674,
+    "crossingPairs": 9886,
+    "comparisons": 891878
+  }
+}

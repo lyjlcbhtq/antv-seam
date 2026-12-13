@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#091f31">
+  <title>经线两侧 · 180° 反经线邻域统计</title>
+  <meta name="description" content="用 AntV L7 浏览斐济至汤加附近十年的 1,722 条地震记录，检查跨越 180° 的邻近统计和 GeoJSON 导出。">
+  <link rel="stylesheet" href="./main.css">
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v6h1m-1-10v.5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.4 7.2M3 4v7h7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.3M3 12h.3M3 19h.3"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><circle cx="12" cy="10" r="2.5"/><path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z"/></symbol>
+  </defs></svg>
+  <header class="mast">
+    <div class="brand"><img src="./mark.svg" width="38" height="38" alt=""><h1>经线两侧</h1><span>SEAM <b>180°</b></span></div>
+    <nav aria-label="项目工具">
+      <button id="about"><svg><use href="#i-info"/></svg><span>数据与方法</span></button>
+      <button id="download" class="primary" disabled><svg><use href="#i-down"/></svg>导出<span>分析</span></button>
+    </nav>
+  </header>
+  <main inert>
+    <section id="atlas" aria-label="斐济与汤加海域震中分布">
+      <div class="plot" id="plot" tabindex="0" role="group" aria-label="选择震中或点击空白处设置圆心。方向键移动，按加减号缩放。可用右侧清单选择事件。">
+        <div id="gl"></div><canvas id="cpu" hidden></canvas><canvas id="labels"></canvas>
+        <div id="tip" hidden></div>
+      </div>
+      <div class="map-tag"><span>南太平洋</span><i></i><span id="sample">加载数据</span></div>
+      <div class="zoom" aria-label="地图视图">
+        <button id="plus" title="放大" aria-label="放大">+</button>
+        <button id="minus" title="缩小" aria-label="缩小">−</button>
+        <button id="recenter" title="回到圆心" aria-label="回到圆心"><svg><use href="#i-aim"/></svg></button>
+      </div>
+      <div class="key" aria-label="地图图例">
+        <span><i class="dot same"></i>同侧</span>
+        <span><i class="dot across"></i><span id="crossName">跨线</span></span>
+        <span><i class="dot outer"></i>半径外</span>
+        <span class="size-key"><i class="size-marks"></i>震级</span>
+      </div>
+      <div class="scale"><span id="scaleText"></span><b id="scaleBar"></b></div>
+      <div class="attribution"><span id="renderer">AntV L7</span><span><a href="https://www.liveatlas.earth/" target="_blank" rel="noreferrer">Live Atlas</a> / USGS · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a></span></div>
+      <div id="loading" role="status">正在读取离线目录…</div>
+    </section>
+    <aside aria-label="邻域筛选与结果">
+      <div class="side-inner">
+        <div class="eyebrow"><div><i></i>邻域分析 <b>/</b> 2016–2025</div><button id="reset"><svg><use href="#i-reset"/></svg>重置</button></div>
+        <section aria-label="统计结果" class="result">
+          <h2>跨过 180°，还有多少震中？</h2>
+          <div class="big" aria-live="polite" aria-atomic="true"><strong id="across">—</strong><span id="total">个跨线震中</span></div>
+          <div class="meter"><div id="meter"></div></div>
+          <div class="key-row"><span><i class="dot across"></i>跨线 <b id="part">—</b></span><span><i class="dot same"></i>同侧 <b id="same">—</b></span></div>
+          <div class="toggle" role="group" aria-label="比较统计方式">
+            <button id="both" aria-pressed="true">跨线修正</button>
+            <button id="cut" aria-pressed="false">在 180° 截断</button>
+          </div>
+          <p id="insight">计算相邻震中之间的球面距离。</p>
+        </section>
+        <div class="controls">
+          <div class="row"><label for="radius">查询半径</label><div><output for="radius" id="rad">300</output> <span class="unit">km</span></div></div>
+          <input type="range" id="radius" min="50" max="800" step="10" value="300" aria-label="查询半径，千米">
+          <div class="range-ends"><span>50 km</span><span>800 km</span></div>
+          <div class="selects">
+            <label>最低震级<select id="minMag" aria-label="最低震级"><option value="5">M 5.0</option><option value="5.5">M 5.5</option><option value="6">M 6.0</option><option value="6.5">M 6.5</option><option value="7">M 7.0</option></select></label>
+            <label>震源深度<select id="depth" aria-label="震源深度"><option value="all">全部深度</option><option value="shallow">小于 70 km</option><option value="middle">70 至不足 300 km</option><option value="deep">300 km 及以上</option></select></label>
+          </div>
+          <div class="year-head row"><span>圆内记录 · <b id="yearName">全部年份</b></span><button id="yearsAll" disabled>显示全部</button></div>
+          <div class="bars" role="group" aria-label="选择年份" id="years"></div>
+        </div>
+        <div class="origin">
+          <button id="choose" title="更换圆心"><svg><use href="#i-pin"/></svg><span><b id="centerTitle">查询圆心</b><small id="centerLocation">点选地图可切换</small></span><svg><use href="#i-chevron"/></svg></button>
+          <div class="openers">
+            <button id="list"><svg><use href="#i-list"/></svg><span>圆内事件</span><b id="listCount">—</b></button>
+            <button id="compare"><span>比较圆心</span><svg><use href="#i-arrow"/></svg></button>
+          </div>
+        </div>
+        <p id="extent" class="hint">点选地图切换圆心，中心事件不计入结果。</p>
+      </div>
+    </aside>
+  </main>
+  <dialog id="information" aria-labelledby="infoTitle">
+    <div class="dialog-head"><h2 id="infoTitle">数据与方法</h2><button data-close aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+    <div class="dialog-body prose">
+      <h3>两个经度差了 357°，实际相隔多远？</h3>
+      <p>2018 年 9 月 6 日的 <a href="https://earthquake.usgs.gov/earthquakes/eventpage/us2000h9e2" target="_blank" rel="noreferrer">M7.9 事件</a>位于东经 179.3502°。同年 8 月 19 日的 <a href="https://earthquake.usgs.gov/earthquakes/eventpage/us1000gcii/executive" target="_blank" rel="noreferrer">M8.2 事件</a>位于西经 178.1530°。它们的震中沿球面仅相距 <strong>266.65 km</strong>。用起始视图对比两种筛法，就能看到跨线的记录如何遗漏。</p>
+      <button class="textAction" id="example">回到这组事件 <svg><use href="#i-arrow"/></svg></button>
+      <h3>如何统计</h3>
+      <p>橙色菱形需要跨过 180°，绿色圆点在圆心同侧。切换为截断时，斜线阴影表示被排除的那半侧区域。截断模式只影响对照展示。统计表、时间轴与 GeoJSON 导出始终采用完整圆形范围。</p>
+      <p>先用原始经纬度计算大圆距离，地球平均半径取 6371.0088 km。等于半径的点也计入，选作圆心的事件会剔除。震源深度只参与筛选。恰在 180° 的点统一记作西经 180°。绘图时将 180° 移至图中，导出时沿反经线切分成独立的多边形。</p>
+      <p>在「比较圆心」里，以各个震中为候选圆心，套用当前半径与筛选条件。先把经纬度变成单位球上的三维坐标，查询可能相邻的网格，再按球面距离精确筛选。默认只比较整个圆都落在样本框内的候选。</p>
+      <p>鼠标悬停查看记录。点选震中或空白处定位，拖动平移，双击放大。也可用键盘选择年份、事件与筛选条件。按方向键平移地图，按 + 或 − 缩放。</p>
+      <h3>离线样本</h3>
+      <p><a href="https://github.com/liveatlasearth/earthquake-catalogs/tree/98227e05150991a393137ebbaa7c6dc27fa95190" target="_blank" rel="noreferrer">Live Atlas</a> 汇编的 <a href="https://doi.org/10.5066/F7MS3QZH" target="_blank" rel="noreferrer">USGS ComCat</a> 地震目录。保留 2016–2025 年、M5.0 及以上、南纬 13–27°、东经 170° 至西经 170° 共 1,722 条记录，裁减字段并按 UTC 排序。沿用 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>。不同事件的震级类型可能不同。</p>
+      <p><a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noreferrer">Natural Earth</a> 1:10m 陆地轮廓，裁取区域并简化小数位。渲染使用 <a href="https://github.com/antvis/L7/releases/tag/v3.0.0-alpha.2" target="_blank" rel="noreferrer">AntV L7 3.0.0-alpha.2</a>。没有 WebGL2 时使用 L7 的 GeoArrow 数据和 Canvas 画图。</p>
+      <p>数据仅用于历史空间分析。邻近性不代表成因关系，页面不提供实时预警或风险判断。</p>
+    </div>
+  </dialog>
+  <dialog id="records" aria-labelledby="recordTitle">
+    <div class="dialog-head"><h2 id="recordTitle">圆内事件</h2><button data-close aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+    <div class="dialog-body">
+      <p id="recordHelp"></p>
+      <div class="list-tools">
+        <input id="query" type="search" placeholder="日期或事件编号" aria-label="搜索日期或事件编号">
+        <select id="order" aria-label="排序">
+          <option value="across" data-rank>跨线数优先</option><option value="total" data-rank>总数优先</option>
+          <option value="distance">距离优先</option><option value="size">震级优先</option><option value="date">最新在前</option>
+        </select>
+      </div>
+      <label id="coverage" hidden><input type="checkbox" id="complete" checked>仅比较完整落在样本区内的圆</label>
+      <div id="recordList"></div>
+      <div class="pager"><button id="prev">上一页</button><span id="pageStatus"></span><button id="next">下一页</button></div>
+    </div>
+  </dialog>
+  <dialog id="files" aria-labelledby="fileTitle">
+    <div class="dialog-head"><h2 id="fileTitle">导出分析</h2><button data-close aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+    <div class="dialog-body">
+      <button class="file-button" id="geo"><span>地理数据 · GeoJSON<small>按原始经纬度导出圆心、完整范围与圆内事件</small></span><svg><use href="#i-down"/></svg></button>
+      <button class="file-button" id="png"><span>当前地图 · PNG<small>包含图上标注、筛选条件和数据署名</small></span><svg><use href="#i-down"/></svg></button>
+      <button class="file-button" id="share"><span>复制当前分析链接<small>保存圆心、半径、年份与其他筛选条件</small></span><svg><use href="#i-arrow"/></svg></button>
+      <p id="fileStatus" role="status"></p>
+    </div>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+  <script defer src="./vendor/l7.min.js"></script>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
