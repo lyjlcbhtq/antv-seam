@@ -25,6 +25,15 @@ export function checkNearby(L7,events){
   assert.deepEqual(inspect(query([[[180,0]]],[[[-180,0]]],0,true)),[1,0]);
   assert.equal(inspect(query([[[120,90]]],[[[-130,90]]],0))[0],1);
   assert.equal(inspect(query([[[180,0]]],[[[0,0]]],Math.PI*g.R*1000))[0],1);
+  // A pair within 12 mm of the antipode used to round to exactly pi R.
+  const far=[179.9999999,0], expected=g.R*Math.PI*(far[0]/180);
+  assert.ok(Math.abs(g.km([0,0],far)-expected)<1e-8);
+  assert.equal(inspect(query([[far]],[[[0,0]]],20015114.437036))[0],1);
+  assert.equal(inspect(query([[far]],[[[0,0]]],20015114.426036))[0],0);
+  for(const [a,b] of [[28,-37],[-61,78],[178,0],[15,89.99]]){
+    const across=[g.wrap(a+180),-b+1e-7];
+    assert.ok(Math.abs(g.km([a,b],across)-expected)<1e-8);
+  }
   assert.deepEqual(inspect(query([[first,0],[first,1]],[[first,0]],1,true)),[1,0]);
   for(const radius of [-1,NaN,Infinity,1e10]){
     assert.throws(()=>query(src,one,radius),RangeError);

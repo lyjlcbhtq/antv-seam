@@ -82,10 +82,30 @@ const render=async()=>{
     atlas.reset();
     const edge=await draw({center:{xy:[170.5,-26.5]},radius:800});
     assert(edge.report.clipped,'edge clipping flag');
+    atlas.zoom(6);
+    const focus={xy:[170,-20]};
+    await draw({center:focus,radius:50});
+    const [u,v]=atlas.transform.project(screenPoint(focus.xy));
+    assert(Math.abs(u-360)<40&&Math.abs(v-224)<5,'maximum zoom lost the centre');
+    await draw({},true);
+    atlas.pan(-620,0);
+    await draw({},true);
+    assert(atlas.transform.project([0,-20])[0]<0,'meridian should be left of frame');
+    const overlay=el('labels'),d=overlay.width/720;
+    const px=overlay.getContext('2d').getImageData(Math.round(170*d),Math.round(190*d),55,55).data;
+    let hatched=0;
+    for(let i=0;i<px.length;i+=4){
+      if(px[i]>220&&px[i+1]>120&&px[i+1]<209&&px[i+3]>10)hatched++;
+    }
+    assert(hatched>65,'lost hatching when meridian is off-screen');
+    atlas.pan(-9999,0);
+    const limit=atlas.camera.center[0];
+    atlas.pan(8,0);
+    assert(atlas.camera.center[0]<limit,'sticky after overscroll');
     if(atlas.gpu)atlas.gpu.destroy();
     el('gl').replaceChildren();
   }
-  log('PASS · '+frames+' PNG frames · filter, mask, empty, repopulate, pan/zoom, clipped region.');
+  log('PASS · '+frames+' PNG frames · filters, mask, empty, pan/zoom, clipped region, off-screen seam.');
 };
 render().catch(error=>log('FAIL · '+error.message));
 </script>

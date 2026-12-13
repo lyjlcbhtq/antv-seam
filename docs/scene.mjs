@@ -147,11 +147,17 @@ function drawLabels(ctx,w,h,project,filters,report,cut) {
     line([[seam,28],[seam,h-35]],'#cbdddd93',1.2,[4,5]);
     text('180°',seam,16,theme.white,13,'center',mono,700);
     if(!compact)text('反经线',seam,h-30,'#c5d7db',12,'center',sans);
-    if(cut){
-      const left=screenPoint(filters.center.xy)[0]>=0;
+  }
+  if(cut){
+    // A portion of the discarded half may fill the viewport even when the
+    // meridian itself is off-screen. Clip the hatch to both circle and half.
+    const left=screenPoint(filters.center.xy)[0]>=0;
+    const edge=Math.max(0,Math.min(w,seam));
+    const width=left?edge:w-edge;
+    if(width>0){
       const circle=report.ring.map(px);
       ctx.save();ctx.beginPath();for(const p of circle)ctx.lineTo(...p);ctx.clip();
-      ctx.beginPath();ctx.rect(left?0:seam,0,left?seam:w-seam,h);ctx.clip();
+      ctx.beginPath();ctx.rect(left?0:edge,0,width,h);ctx.clip();
       for(let x=-h;x<w;x+=7)line([[x,0],[x+h,h]],'#ffae5d44',1);
       ctx.restore();
     }
@@ -235,7 +241,10 @@ export class Atlas {
     if(!this.camera)return;
     const [w,h]=this.dimensions();
     const [x,y]=view(w,h,this.camera).unproject([w/2-dx,h/2-dy]);
-    this.offset=[this.offset[0]+x-this.camera.center[0],this.offset[1]+y-this.camera.center[1]];
+    // Discard overscroll now. The next drag in the opposite direction
+    // should take effect even when the previous drag hit the map boundary.
+    this.offset=[this.offset[0]+Math.max(-12,Math.min(12,x))-this.camera.center[0],
+      this.offset[1]+Math.max(-28,Math.min(-12,y))-this.camera.center[1]];
     this.move();
   }
   frame(){
@@ -246,7 +255,10 @@ export class Atlas {
     const target=Math.max(11,2.55*radius/103);
     const pixels=Math.min(W/(target*1.2),H/target)*this.multiplier;
     const alpha=Math.max(Math.min(1,this.multiplier),.3);
-    const center=[c[0]*.83*alpha,c[1]+.05*(1-alpha)];
+    // Keep some seam context at overview scale. Let that offset shrink
+    // when zooming so the chosen centre stays in view at the edge of the data.
+    const blend=1-.17/Math.max(1,this.multiplier)**2;
+    const center=[c[0]*blend*alpha,c[1]+.05*(1-alpha)];
     this.camera={center:[Math.max(-12,Math.min(12,center[0]+this.offset[0])),
       Math.max(-28,Math.min(-12,center[1]+this.offset[1]))],zoom:Math.log2(pixels*360/512)};
     this.transform=view(W,H,this.camera);

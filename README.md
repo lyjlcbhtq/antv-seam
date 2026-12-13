@@ -51,7 +51,7 @@ console.log(out.table.arrow.getChild('properties').get(0).across);  // 1
 
 | 环节 | 采用的表示 | 原因 |
 | --- | --- | --- |
-| 单个圆与清单 | 原始经纬度，Haversine 大圆距离 | 归一化经度差。球体平均半径为 6,371.0088 km。包含边界，误差容限 0.01 mm。深度仅用于过滤。 |
+| 单个圆与清单 | 原始经纬度，Haversine 大圆距离，靠近对跖点时以正弦和余弦求角度 | 归一化经度差。球体平均半径为 6,371.0088 km。包含边界，误差容限 0.01 mm。深度仅用于过滤。 |
 | 批量比较 | 单位球三维坐标 | 半径对应弦长 `2 sin(r / 2R)`。以此为网格边长，加上数值余量。命中的点在每个坐标上最多隔一格，因此只访问周围 27 格。边界再次用大圆距离核对。 |
 | L7 显示与导出 | 显示经度旋转 180°，导出用原始经度 | 同一次旋转用于海岸、经纬网、点和圆。导出将跨线圆环在 ±180° 裁成两个多边形，避免横穿整幅地图的边。 |
 
@@ -69,7 +69,7 @@ console.log(out.table.arrow.getChild('properties').get(0).across);  // 1
 python tools/preview.py
 ```
 
-在另一个终端运行 `node tests/run.mjs`。不需要安装 npm 包。测试在 Python 3.12 与 Node.js 24 上准备。另可打开 <http://127.0.0.1:45860/__render-test>，对默认渲染和强制 Canvas 分别做 6 次 PNG 像素及图层切换检查。直接查看 [Canvas 版本](https://lyjlcbhtq.github.io/antv-seam/?view=canvas)。
+在另一个终端运行 `node tests/run.mjs`。不需要安装 npm 包。测试在 Python 3.12 与 Node.js 24 上准备。另可打开 <http://127.0.0.1:45860/__render-test>，对默认渲染和强制 Canvas 分别做 9 次 PNG 像素及图层切换检查。直接查看 [Canvas 版本](https://lyjlcbhtq.github.io/antv-seam/?view=canvas)。
 
 - 独立三维向量角距公式校验 94,710 对距离，逐项比较 55 组查询结果。
 - 逐对核验 1,722 × 1,721 = 2,963,562 个有向配对。默认 300 km 查询走网格实际检查 891,878 个候选，得到 461,674 对邻居，含跨线 9,886 对。减少的候选数只描述本样本，不能直接换算为运行时间。

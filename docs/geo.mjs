@@ -32,6 +32,14 @@ export function km([a,b], [x,y]) {
   const h = Math.sin((y-b)*rad/2) ** 2 +
     Math.cos(b*rad)*Math.cos(y*rad)*Math.sin(wrap(x-a)*rad/2) ** 2;
   const u = Math.min(1, Math.max(0,h));
+  if (u>0.99) {
+    // Near the antipode h can round to 1 for distinct distances. Use the
+    // sine of the angular distance from the tangent-plane components.
+    const p=b*rad,q=y*rad,d=wrap(x-a)*rad;
+    const east=Math.cos(q)*Math.sin(d);
+    const north=Math.cos(p)*Math.sin(q)-Math.sin(p)*Math.cos(q)*Math.cos(d);
+    return R*Math.atan2(Math.hypot(east,north),1-2*u);
+  }
   return 2*R*Math.atan2(Math.sqrt(u),Math.sqrt(1-u));
 }
 
